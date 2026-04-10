@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后台管理系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        
+        .sidebar {
+            transition: width 0.3s ease, transform 0.3s ease;
+        }
+        
+        .sidebar.collapsed {
+            width: 80px;
+        }
+        
+        .sidebar.collapsed .menu-text,
+        .sidebar.collapsed .logo-text,
+        .sidebar.collapsed .submenu {
+            display: none;
+        }
+        
+        .sidebar.collapsed .menu-item {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        
+        .menu-item {
+            transition: all 0.2s ease;
+        }
+        
+        .menu-item:hover {
+            transform: translateX(5px);
+        }
+        
+        .dark .menu-item:hover {
+            transform: translateX(5px);
+        }
+        
+        .card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        
+        .dark .card:hover {
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .submenu {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        
+        .submenu.open {
+            max-height: 200px;
+        }
+        
+        .notification-badge {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        
+        .table-row {
+            transition: background-color 0.2s ease;
+        }
+        
+        .table-row:hover {
+            background-color: rgba(59, 130, 246, 0.05);
+        }
+        
+        .dark .table-row:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed;
+                z-index: 50;
+                transform: translateX(-100%);
+            }
+            
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+            
+            .sidebar-overlay {
+                display: none;
+            }
+            
+            .sidebar-overlay.active {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
+    <div class="flex min-h-screen">
+        <div id="sidebar-overlay" class="sidebar-overlay fixed inset-0 bg-black bg-opacity-50 z-40 hidden md:hidden" onclick="toggleMobileSidebar()"></div>
+        
+        <aside id="sidebar" class="sidebar w-64 bg-white dark:bg-gray-800 shadow-lg flex flex-col fixed h-full z-50">
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-cube text-white text-xl"></i>
+                    </div>
+                    <span class="logo-text font-bold text-xl text-gray-800 dark:text-white">管理系统</span>
+                </div>
+            </div>
+            
+            <nav class="flex-1 py-4 overflow-y-auto">
+                <div class="px-4 mb-2">
+                    <span class="menu-text text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">主菜单</span>
+                </div>
+                
+                <a href="#" class="menu-item flex items-center px-6 py-3 text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 border-r-4 border-primary-500">
+                    <i class="fas fa-home w-5 text-center"></i>
+                    <span class="menu-text ml-3">仪表盘</span>
+                </a>
+                
+                <div class="menu-group">
+                    <a href="#" class="menu-item flex items-center justify-between px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700" onclick="toggleSubmenu(event, 'user-submenu')">
+                        <div class="flex items-center">
+                            <i class="fas fa-users w-5 text-center"></i>
+                            <span class="menu-text ml-3">用户管理</span>
+                        </div>
+                        <i class="fas fa-chevron-down menu-text text-xs transition-transform" id="user-submenu-icon"></i>
+                    </a>
+                    <div id="user-submenu" class="submenu bg-gray-50 dark:bg-gray-700/50">
+                        <a href="#" class="menu-item flex items-center px-6 py-2 pl-14 text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+                            <span class="menu-text">用户列表</span>
+                        </a>
+                        <a href="#" class="menu-item flex items-center px-6 py-2 pl-14 text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+                            <span class="menu-text">角色权限</span>
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="menu-group">
+                    <a href="#" class="menu-item flex items-center justify-between px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700" onclick="toggleSubmenu(event, 'order-submenu')">
+                        <div class="flex items-center">
+                            <i class="fas fa-shopping-cart w-5 text-center"></i>
+                            <span class="menu-text ml-3">订单管理</span>
+                        </div>
+                        <i class="fas fa-chevron-down menu-text text-xs transition-transform" id="order-submenu-icon"></i>
+                    </a>
+                    <div id="order-submenu" class="submenu bg-gray-50 dark:bg-gray-700/50">
+                        <a href="#" class="menu-item flex items-center px-6 py-2 pl-14 text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+                            <span class="menu-text">订单列表</span>
+                        </a>
+                        <a href="#" class="menu-item flex items-center px-6 py-2 pl-14 text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+                            <span class="menu-text">退款管理</span>
+                        </a>
+                    </div>
+                </div>
+                
+                <a href="#" class="menu-item flex items-center px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <i class="fas fa-box w-5 text-center"></i>
+                    <span class="menu-text ml-3">商品管理</span>
+                </a>
+                
+                <a href="#" class="menu-item flex items-center px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <i class="fas fa-chart-bar w-5 text-center"></i>
+                    <span class="menu-text ml-3">数据统计</span>
+                </a>
+                
+                <div class="px-4 mt-6 mb-2">
+                    <span class="menu-text text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">系统</span>
+                </div>
+                
+                <a href="#" class="menu-item flex items-center px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <i class="fas fa-cog w-5 text-center"></i>
+                    <span class="menu-text ml-3">系统设置</span>
+                </a>
+                
+                <a href="#" class="menu-item flex items-center px-6 py-3 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <i class="fas fa-file-alt w-5 text-center"></i>
+                    <span class="menu-text ml-3">操作日志</span>
+                </a>
+            </nav>
+            
+            <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                <button onclick="toggleSidebar()" class="w-full flex items-center justify-center px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                    <i class="fas fa-angles-left" id="collapse-icon"></i>
+                    <span class="menu-text ml-2">收起菜单</span>
+                </button>
+            </div>
+        </aside>
+        
+        <div class="flex-1 md:ml-64 transition-all duration-300" id="main-content">
+            <header class="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-30">
+                <div class="flex items-center justify-between px-4 md:px-6 py-4">
+                    <div class="flex items-center space-x-4">
+                        <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+                            <i class="fas fa-bars text-xl"></i>
+                        </button>
+                        <div class="hidden sm:block">
+                            <div class="relative">
+                                <input type="text" placeholder="搜索..." class="w-64 pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all">
+                                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2 md:space-x-4">
+                        <button onclick="toggleTheme()" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                            <i class="fas fa-moon text-xl dark:hidden"></i>
+                            <i class="fas fa-sun text-xl hidden dark:block"></i>
+                        </button>
+                        
+                        <button class="relative p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                            <i class="fas fa-bell text-xl"></i>
+                            <span class="notification-badge absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                        </button>
+                        
+                        <button class="relative p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                            <i class="fas fa-envelope text-xl"></i>
+                            <span class="notification-badge absolute top-1 right-1 w-2 h-2 bg-green-500 rounded-full"></span>
+                        </button>
+                        
+                        <div class="hidden md:flex items-center space-x-3 pl-4 border-l border-gray-200 dark:border-gray-600">
+                            <div class="w-10 h-10 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center">
+                                <span class="text-white font-semibold">管</span>
+                            </div>
+                            <div class="hidden lg:block">
+                                <p class="text-sm font-medium text-gray-800 dark:text-white">管理员</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">admin@example.com</p>
+                            </div>
+                            <button onclick="showLogoutModal()" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-red-500 transition-colors">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            
+            <main class="p-4 md:p-6">
+                <div class="mb-6">
+                    <h1 class="text-2xl font-bold text-gray-800 dark:text-white">仪表盘</h1>
+                    <p class="text-gray-500 dark:text-gray-400 mt-1">欢迎回来，这是您的数据概览</p>
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-6">
+                    <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm fade-in">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">总用户数</p>
+                                <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1">24,589</p>
+                                <p class="text-sm text-green-500 mt-2">
+                                    <i class="fas fa-arrow-up mr-1"></i>
+                                    <span>12.5%</span>
+                                    <span class="text-gray-400 ml-1">较上月</span>
+                                </p>
+                            </div>
+                            <div class="w-14 h-14 bg-blue-100 dark:bg-blue-900/30 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-users text-2xl text-blue-500"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm fade-in" style="animation-delay: 0.1s">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">订单总量</p>
+                                <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1">8,456</p>
+                                <p class="text-sm text-green-500 mt-2">
+                                    <i class="fas fa-arrow-up mr-1"></i>
+                                    <span>8.2%</span>
+                                    <span class="text-gray-400 ml-1">较上月</span>
+                                </p>
+                            </div>
+                            <div class="w-14 h-14 bg-green-100 dark:bg-green-900/30 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-shopping-bag text-2xl text-green-500"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm fade-in" style="animation-delay: 0.2s">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">总收入</p>
+                                <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1">¥589,234</p>
+                                <p class="text-sm text-green-500 mt-2">
+                                    <i class="fas fa-arrow-up mr-1"></i>
+                                    <span>23.1%</span>
+                                    <span class="text-gray-400 ml-1">较上月</span>
+                                </p>
+                            </div>
+                            <div class="w-14 h-14 bg-purple-100 dark:bg-purple-900/30 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-dollar-sign text-2xl text-purple-500"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm fade-in" style="animation-delay: 0.3s">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">转化率</p>
+                                <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1">3.24%</p>
+                                <p class="text-sm text-red-500 mt-2">
+                                    <i class="fas fa-arrow-down mr-1"></i>
+                                    <span>2.1%</span>
+                                    <span class="text-gray-400 ml-1">较上月</span>
+                                </p>
+                            </div>
+                            <div class="w-14 h-14 bg-orange-100 dark:bg-orange-900/30 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-percentage text-2xl text-orange-500"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 mb-6">
+                    <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm">
+                        <div class="flex items-center justify-between mb-6">
+                            <h2 class="text-lg font-semibold text-gray-800 dark:text-white">收入趋势</h2>
+                            <select class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                <option>最近7天</option>
+                                <option>最近30天</option>
+                                <option>最近90天</option>
+                            </select>
+                        </div>
+                        <div class="h-72">
+                            <canvas id="lineChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm">
+                        <h2 class="text-lg font-semibold text-gray-800 dark:text-white mb-6">销售分布</h2>
+                        <div class="h-72">
+                            <canvas id="pieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm">
+                    <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <h2 class="text-lg font-semibold text-gray-800 dark:text-white">最近订单</h2>
+                            <div class="flex flex-col sm:flex-row gap-3">
+                                <div class="relative">
+                                    <input type="text" id="searchInput" placeholder="搜索订单..." class="w-full sm:w-64 pl-10 pr-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" onkeyup="searchOrders()">
+                                    <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                                </div>
+                                <select id="statusFilter" class="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500" onchange="searchOrders()">
+                                    <option value="">全部状态</option>
+                                    <option value="completed">已完成</option>
+                                    <option value="pending">处理中</option>
+                                    <option value="cancelled">已取消</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50 dark:bg-gray-700/50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">订单号</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">客户</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">商品</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">金额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">状态</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">日期</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orderTableBody" class="divide-y divide-gray-200 dark:divide-gray-700">
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="p-4 border-t border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <p class="text-sm text-gray-500 dark:text-gray-400">
+                            显示 <span id="showingStart">1</span> - <span id="showingEnd">10</span> 条，共 <span id="totalOrders">0</span> 条
+                        </p>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="prevPage()" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" id="prevBtn">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <div id="pageNumbers" class="flex items-center space-x-1">
+                            </div>
+                            <button onclick="nextPage()" class="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" id="nextBtn">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <div id="logoutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black bg-opacity-50">
+        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 mx-4 max-w-sm w-full shadow-xl transform transition-all">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-sign-out-alt text-3xl text-red-500"></i>
+                </div>
+                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-2">确认退出</h3>
+                <p class="text-gray-500 dark:text-gray-400 mb-6">您确定要退出登录吗？</p>
+                <div class="flex space-x-3">
+                    <button onclick="hideLogoutModal()" class="flex-1 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                        取消
+                    </button>
+                    <button onclick="logout()" class="flex-1 px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors">
+                        确认退出
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sidebarCollapsed = false;
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        let filteredOrders = [];
+        
+        const orders = [
+            { id: 'ORD-2024001', customer: '张三', product: 'MacBook Pro 14寸', amount: 14999, status: 'completed', date: '2024-01-15' },
+            { id: 'ORD-2024002', customer: '李四', product: 'iPhone 15 Pro Max', amount: 9999, status: 'pending', date: '2024-01-15' },
+            { id: 'ORD-2024003', customer: '王五', product: 'AirPods Pro 2', amount: 1899, status: 'completed', date: '2024-01-14' },
+            { id: 'ORD-2024004', customer: '赵六', product: 'iPad Air 5', amount: 4799, status: 'cancelled', date: '2024-01-14' },
+            { id: 'ORD-2024005', customer: '钱七', product: 'Apple Watch Ultra', amount: 6299, status: 'completed', date: '2024-01-13' },
+            { id: 'ORD-2024006', customer: '孙八', product: 'Mac mini M2', amount: 4499, status: 'pending', date: '2024-01-13' },
+            { id: 'ORD-2024007', customer: '周九', product: 'Studio Display', amount: 11499, status: 'completed', date: '2024-01-12' },
+            { id: 'ORD-2024008', customer: '吴十', product: 'Magic Keyboard', amount: 999, status: 'completed', date: '2024-01-12' },
+            { id: 'ORD-2024009', customer: '郑一', product: 'HomePod mini', amount: 749, status: 'pending', date: '2024-01-11' },
+            { id: 'ORD-2024010', customer: '冯二', product: 'AirTag 4件装', amount: 779, status: 'completed', date: '2024-01-11' },
+            { id: 'ORD-2024011', customer: '陈三', product: 'MacBook Air M2', amount: 9499, status: 'completed', date: '2024-01-10' },
+            { id: 'ORD-2024012', customer: '褚四', product: 'iPhone 15', amount: 5999, status: 'cancelled', date: '2024-01-10' },
+            { id: 'ORD-2024013', customer: '卫五', product: 'iPad Pro 12.9', amount: 8999, status: 'pending', date: '2024-01-09' },
+            { id: 'ORD-2024014', customer: '蒋六', product: 'Apple Pencil Pro', amount: 999, status: 'completed', date: '2024-01-09' },
+            { id: 'ORD-2024015', customer: '沈七', product: 'Magic Mouse', amount: 699, status: 'completed', date: '2024-01-08' },
+            { id: 'ORD-2024016', customer: '韩八', product: 'Mac Studio', amount: 14999, status: 'pending', date: '2024-01-08' },
+            { id: 'ORD-2024017', customer: '杨九', product: 'Pro Display XDR', amount: 39999, status: 'completed', date: '2024-01-07' },
+            { id: 'ORD-2024018', customer: '朱十', product: 'iPhone 15 Plus', amount: 6999, status: 'completed', date: '2024-01-07' },
+            { id: 'ORD-2024019', customer: '秦一', product: 'Apple TV 4K', amount: 1499, status: 'cancelled', date: '2024-01-06' },
+            { id: 'ORD-2024020', customer: '尤二', product: 'AirPods Max', amount: 4399, status: 'pending', date: '2024-01-06' },
+            { id: 'ORD-2024021', customer: '许三', product: 'MacBook Pro 16寸', amount: 19999, status: 'completed', date: '2024-01-05' },
+            { id: 'ORD-2024022', customer: '何四', product: 'iPad mini 6', amount: 3799, status: 'completed', date: '2024-01-05' },
+            { id: 'ORD-2024023', customer: '吕五', product: 'Apple Watch SE', amount: 2199, status: 'pending', date: '2024-01-04' },
+            { id: 'ORD-2024024', customer: '施六', product: 'Magic Trackpad', amount: 899, status: 'completed', date: '2024-01-04' },
+            { id: 'ORD-2024025', customer: '张七', product: 'iMac 24寸', amount: 9999, status: 'completed', date: '2024-01-03' },
+        ];
+        
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('main-content');
+            const collapseIcon = document.getElementById('collapse-icon');
+            
+            sidebarCollapsed = !sidebarCollapsed;
+            
+            if (sidebarCollapsed) {
+                sidebar.classList.add('collapsed');
+                mainContent.style.marginLeft = '80px';
+                collapseIcon.classList.add('rotate-180');
+            } else {
+                sidebar.classList.remove('collapsed');
+                mainContent.style.marginLeft = '256px';
+                collapseIcon.classList.remove('rotate-180');
+            }
+        }
+        
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            
+            sidebar.classList.toggle('mobile-open');
+            overlay.classList.toggle('hidden');
+        }
+        
+        function toggleSubmenu(event, submenuId) {
+            event.preventDefault();
+            const submenu = document.getElementById(submenuId);
+            const icon = document.getElementById(submenuId + '-icon');
+            
+            submenu.classList.toggle('open');
+            icon.classList.toggle('rotate-180');
+        }
+        
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+            updateCharts();
+        }
+        
+        function initTheme() {
+            if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        }
+        
+        function showLogoutModal() {
+            const modal = document.getElementById('logoutModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        
+        function hideLogoutModal() {
+            const modal = document.getElementById('logoutModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        
+        function logout() {
+            alert('已退出登录');
+            hideLogoutModal();
+        }
+        
+        let lineChart, pieChart;
+        
+        function initCharts() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#9ca3af' : '#6b7280';
+            const gridColor = isDark ? '#374151' : '#e5e7eb';
+            
+            const lineCtx = document.getElementById('lineChart').getContext('2d');
+            lineChart = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    datasets: [{
+                        label: '收入',
+                        data: [12000, 19000, 15000, 25000, 22000, 30000, 28000],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }, {
+                        label: '支出',
+                        data: [8000, 12000, 10000, 15000, 13000, 18000, 16000],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: textColor,
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: gridColor,
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: textColor
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: gridColor,
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: textColor,
+                                callback: function(value) {
+                                    return '¥' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    }
+                }
+            });
+            
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            pieChart = new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['电子产品', '服装', '食品', '家居', '其他'],
+                    datasets: [{
+                        data: [35, 25, 20, 15, 5],
+                        backgroundColor: [
+                            '#3b82f6',
+                            '#10b981',
+                            '#f59e0b',
+                            '#8b5cf6',
+                            '#ec4899'
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: textColor,
+                                usePointStyle: true,
+                                padding: 15
+                            }
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+        
+        function updateCharts() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#9ca3af' : '#6b7280';
+            const gridColor = isDark ? '#374151' : '#e5e7eb';
+            
+            if (lineChart) {
+                lineChart.options.plugins.legend.labels.color = textColor;
+                lineChart.options.scales.x.grid.color = gridColor;
+                lineChart.options.scales.x.ticks.color = textColor;
+                lineChart.options.scales.y.grid.color = gridColor;
+                lineChart.options.scales.y.ticks.color = textColor;
+                lineChart.update();
+            }
+            
+            if (pieChart) {
+                pieChart.options.plugins.legend.labels.color = textColor;
+                pieChart.update();
+            }
+        }
+        
+        function getStatusBadge(status) {
+            const badges = {
+                completed: '<span class="px-2.5 py-1 text-xs font-medium rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400">已完成</span>',
+                pending: '<span class="px-2.5 py-1 text-xs font-medium rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400">处理中</span>',
+                cancelled: '<span class="px-2.5 py-1 text-xs font-medium rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">已取消</span>'
+            };
+            return badges[status] || '';
+        }
+        
+        function renderOrders() {
+            const tbody = document.getElementById('orderTableBody');
+            const start = (currentPage - 1) * itemsPerPage;
+            const end = start + itemsPerPage;
+            const pageOrders = filteredOrders.slice(start, end);
+            
+            tbody.innerHTML = pageOrders.map(order => `
+                <tr class="table-row">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="text-sm font-medium text-primary-600 dark:text-primary-400">${order.id}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center mr-3">
+                                <span class="text-white text-xs font-medium">${order.customer.charAt(0)}</span>
+                            </div>
+                            <span class="text-sm text-gray-800 dark:text-gray-200">${order.customer}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">${order.product}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-800 dark:text-gray-200">¥${order.amount.toLocaleString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${getStatusBadge(order.status)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">${order.date}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center space-x-2">
+                            <button class="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-primary-500 transition-colors" title="查看">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-primary-500 transition-colors" title="编辑">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-red-500 transition-colors" title="删除">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            
+            updatePagination();
+        }
+        
+        function updatePagination() {
+            const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+            const start = (currentPage - 1) * itemsPerPage + 1;
+            const end = Math.min(currentPage * itemsPerPage, filteredOrders.length);
+            
+            document.getElementById('showingStart').textContent = filteredOrders.length > 0 ? start : 0;
+            document.getElementById('showingEnd').textContent = end;
+            document.getElementById('totalOrders').textContent = filteredOrders.length;
+            
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+            
+            const pageNumbers = document.getElementById('pageNumbers');
+            let pages = [];
+            
+            if (totalPages <= 5) {
+                for (let i = 1; i <= totalPages; i++) {
+                    pages.push(i);
+                }
+            } else {
+                if (currentPage <= 3) {
+                    pages = [1, 2, 3, 4, '...', totalPages];
+                } else if (currentPage >= totalPages - 2) {
+                    pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+                } else {
+                    pages = [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
+                }
+            }
+            
+            pageNumbers.innerHTML = pages.map(page => {
+                if (page === '...') {
+                    return '<span class="px-3 py-1.5 text-gray-400">...</span>';
+                }
+                const isActive = page === currentPage;
+                return `<button onclick="goToPage(${page})" class="px-3 py-1.5 rounded-lg ${isActive ? 'bg-primary-500 text-white' : 'border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'} transition-colors">${page}</button>`;
+            }).join('');
+        }
+        
+        function goToPage(page) {
+            currentPage = page;
+            renderOrders();
+        }
+        
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderOrders();
+            }
+        }
+        
+        function nextPage() {
+            const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderOrders();
+            }
+        }
+        
+        function searchOrders() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+            
+            filteredOrders = orders.filter(order => {
+                const matchesSearch = order.id.toLowerCase().includes(searchTerm) ||
+                                     order.customer.toLowerCase().includes(searchTerm) ||
+                                     order.product.toLowerCase().includes(searchTerm);
+                const matchesStatus = !statusFilter || order.status === statusFilter;
+                return matchesSearch && matchesStatus;
+            });
+            
+            currentPage = 1;
+            renderOrders();
+        }
+        
+        initTheme();
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            filteredOrders = [...orders];
+            renderOrders();
+            initCharts();
+        });
+        
+        document.addEventListener('click', function(event) {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            
+            if (window.innerWidth < 768 && sidebar.classList.contains('mobile-open') && !sidebar.contains(event.target) && !event.target.closest('button')) {
+                sidebar.classList.remove('mobile-open');
+                overlay.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
